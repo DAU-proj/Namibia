@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/MarkerCluster.css">
+        <link rel="stylesheet" href="css/MarkerCluster.Default.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>Namibia Informal Settlement Mapping Project</title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet.markercluster.js"></script>
+        <script src="data/Africa_1.js"></script>
+        <script src="data/Namibia_2.js"></script>
+        <script src="data/SubNationalBoundary_3.js"></script>
+        <script src="data/MappedFacility_4.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-29.269736596574887,7.688587964416243],[-16.663567276424942,29.31036345258387]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var title = new L.Control({'position':'topright'});
+        title.onAdd = function (map) {
+            this._div = L.DomUtil.create('div', 'info');
+            this.update();
+            return this._div;
+        };
+        title.update = function () {
+            this._div.innerHTML = '<h2>Namibia Informal Settlement Mapping Project</h2>';
+        };
+        title.addTo(map);
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+            map.setMaxBounds(map.getBounds());
+            map.setMinZoom(map.getZoom());
+        }
+        map.createPane('pane_GoogleSatellite_0');
+        map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
+        var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_GoogleSatellite_0;
+        map.addLayer(layer_GoogleSatellite_0);
+        function pop_Africa_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NAME_0'] !== null ? autolinker.link(String(feature.properties['NAME_0']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Africa_1_0() {
+            return {
+                pane: 'pane_Africa_1',
+                opacity: 1,
+                color: 'rgba(218,218,218,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Africa_1');
+        map.getPane('pane_Africa_1').style.zIndex = 401;
+        map.getPane('pane_Africa_1').style['mix-blend-mode'] = 'normal';
+        var layer_Africa_1 = new L.geoJson(json_Africa_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Africa_1',
+            layerName: 'layer_Africa_1',
+            pane: 'pane_Africa_1',
+            onEachFeature: pop_Africa_1,
+            style: style_Africa_1_0,
+        });
+        bounds_group.addLayer(layer_Africa_1);
+        map.addLayer(layer_Africa_1);
+        function pop_Namibia_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['iso2'] !== null ? autolinker.link(String(feature.properties['iso2']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['iso3'] !== null ? autolinker.link(String(feature.properties['iso3']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['adm0_name'] !== null ? autolinker.link(String(feature.properties['adm0_name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['adm0_name1'] !== null ? autolinker.link(String(feature.properties['adm0_name1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['adm0_name2'] !== null ? autolinker.link(String(feature.properties['adm0_name2']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['adm0_name3'] !== null ? autolinker.link(String(feature.properties['adm0_name3']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['adm0_pcode'] !== null ? autolinker.link(String(feature.properties['adm0_pcode']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['valid_on'] !== null ? autolinker.link(String(feature.properties['valid_on']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['valid_to'] !== null ? autolinker.link(String(feature.properties['valid_to']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['cod_versio'] !== null ? autolinker.link(String(feature.properties['cod_versio']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['area_sqkm'] !== null ? autolinker.link(String(feature.properties['area_sqkm']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['lang'] !== null ? autolinker.link(String(feature.properties['lang']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['lang1'] !== null ? autolinker.link(String(feature.properties['lang1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['lang2'] !== null ? autolinker.link(String(feature.properties['lang2']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['lang3'] !== null ? autolinker.link(String(feature.properties['lang3']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['adm0_ref_n'] !== null ? autolinker.link(String(feature.properties['adm0_ref_n']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['center_lat'] !== null ? autolinker.link(String(feature.properties['center_lat']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['center_lon'] !== null ? autolinker.link(String(feature.properties['center_lon']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Namibia_2_0() {
+            return {
+                pane: 'pane_Namibia_2',
+                opacity: 1,
+                color: 'rgba(249,23,84,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Namibia_2');
+        map.getPane('pane_Namibia_2').style.zIndex = 402;
+        map.getPane('pane_Namibia_2').style['mix-blend-mode'] = 'normal';
+        var layer_Namibia_2 = new L.geoJson(json_Namibia_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Namibia_2',
+            layerName: 'layer_Namibia_2',
+            pane: 'pane_Namibia_2',
+            onEachFeature: pop_Namibia_2,
+            style: style_Namibia_2_0,
+        });
+        bounds_group.addLayer(layer_Namibia_2);
+        map.addLayer(layer_Namibia_2);
+        function pop_SubNationalBoundary_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Leng'] !== null ? autolinker.link(String(feature.properties['Shape_Leng']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Area'] !== null ? autolinker.link(String(feature.properties['Shape_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID_1'] !== null ? autolinker.link(String(feature.properties['OBJECTID_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['COUNTRY'] !== null ? autolinker.link(String(feature.properties['COUNTRY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Admin'] !== null ? autolinker.link(String(feature.properties['Admin']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_SubNationalBoundary_3_0() {
+            return {
+                pane: 'pane_SubNationalBoundary_3',
+                opacity: 1,
+                color: 'rgba(206,15,43,0.5490196078431373)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_SubNationalBoundary_3');
+        map.getPane('pane_SubNationalBoundary_3').style.zIndex = 403;
+        map.getPane('pane_SubNationalBoundary_3').style['mix-blend-mode'] = 'normal';
+        var layer_SubNationalBoundary_3 = new L.geoJson(json_SubNationalBoundary_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_SubNationalBoundary_3',
+            layerName: 'layer_SubNationalBoundary_3',
+            pane: 'pane_SubNationalBoundary_3',
+            onEachFeature: pop_SubNationalBoundary_3,
+            style: style_SubNationalBoundary_3_0,
+        });
+        bounds_group.addLayer(layer_SubNationalBoundary_3);
+        map.addLayer(layer_SubNationalBoundary_3);
+        function pop_MappedFacility_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['popup_card_html'] !== null ? autolinker.link(String(feature.properties['popup_card_html']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MappedFacility_4_0(feature) {
+            switch(String(feature.properties['q2wHide_Facility'])) {
+                case 'Administrative facility':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(179,210,43,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Communal sanitation facility':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(187,62,225,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Communal water point':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(75,189,215,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Education facility':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(102,26,223,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Health facility':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(18,224,14,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Landmark':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(98,146,212,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Lighting mast':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(65,228,193,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Market':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(235,79,209,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Orphanage':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(204,58,119,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Public space':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(71,74,217,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Public transport facility Stop':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(233,54,57,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Religious facility':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(125,216,59,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Social facility':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(52,204,110,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Solid waste facility':
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(228,123,57,1.0)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_MappedFacility_4',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(220,176,19,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_MappedFacility_4');
+        map.getPane('pane_MappedFacility_4').style.zIndex = 404;
+        map.getPane('pane_MappedFacility_4').style['mix-blend-mode'] = 'normal';
+        var layer_MappedFacility_4 = new L.geoJson(json_MappedFacility_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_MappedFacility_4',
+            layerName: 'layer_MappedFacility_4',
+            pane: 'pane_MappedFacility_4',
+            onEachFeature: pop_MappedFacility_4,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_MappedFacility_4_0(feature));
+            },
+        });
+        var cluster_MappedFacility_4 = new L.MarkerClusterGroup({showCoverageOnHover: false,
+            spiderfyDistanceMultiplier: 2});
+        cluster_MappedFacility_4.addLayer(layer_MappedFacility_4);
+
+        bounds_group.addLayer(layer_MappedFacility_4);
+        cluster_MappedFacility_4.addTo(map);
+        map.on("zoomend", function(e) {
+            if (map.getZoom() <= 7 && map.getZoom() >= 6) {
+                map.addLayer(layer_Africa_1);
+            } else if (map.getZoom() > 7 || map.getZoom() < 6) {
+                map.removeLayer(layer_Africa_1);
+            }
+            if (map.getZoom() <= 7 && map.getZoom() >= 2) {
+                map.addLayer(layer_Namibia_2);
+            } else if (map.getZoom() > 7 || map.getZoom() < 2) {
+                map.removeLayer(layer_Namibia_2);
+            }
+            if (map.getZoom() <= 9 && map.getZoom() >= 2) {
+                map.addLayer(layer_SubNationalBoundary_3);
+            } else if (map.getZoom() > 9 || map.getZoom() < 2) {
+                map.removeLayer(layer_SubNationalBoundary_3);
+            }
+        });
+            if (map.getZoom() <= 7 && map.getZoom() >= 6) {
+                map.addLayer(layer_Africa_1);
+            } else if (map.getZoom() > 7 || map.getZoom() < 6) {
+                map.removeLayer(layer_Africa_1);
+            }
+            if (map.getZoom() <= 7 && map.getZoom() >= 2) {
+                map.addLayer(layer_Namibia_2);
+            } else if (map.getZoom() > 7 || map.getZoom() < 2) {
+                map.removeLayer(layer_Namibia_2);
+            }
+            if (map.getZoom() <= 9 && map.getZoom() >= 2) {
+                map.addLayer(layer_SubNationalBoundary_3);
+            } else if (map.getZoom() > 9 || map.getZoom() < 2) {
+                map.removeLayer(layer_SubNationalBoundary_3);
+            }
+        var overlaysTree = [
+            {label: 'Mapped Facility<br /><table><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Administrativefacility0.png" /></td><td>Administrative facility</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Communalsanitationfacility1.png" /></td><td>Communal sanitation facility</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Communalwaterpoint2.png" /></td><td>Communal water point</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Educationfacility3.png" /></td><td>Education facility</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Healthfacility4.png" /></td><td>Health facility</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Landmark5.png" /></td><td>Landmark</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Lightingmast6.png" /></td><td>Lighting mast</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Market7.png" /></td><td>Market</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Orphanage8.png" /></td><td>Orphanage</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Publicspace9.png" /></td><td>Public space</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_PublictransportfacilityStop10.png" /></td><td>Public transport facility Stop</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Religiousfacility11.png" /></td><td>Religious facility</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Socialfacility12.png" /></td><td>Social facility</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_Solidwastefacility13.png" /></td><td>Solid waste facility</td></tr><tr><td style="text-align: center;"><img src="legend/MappedFacility_4_14.png" /></td><td></td></tr></table>', layer: cluster_MappedFacility_4},
+            {label: '<img src="legend/SubNationalBoundary_3.png" /> Sub National Boundary', layer: layer_SubNationalBoundary_3},
+            {label: '<img src="legend/Namibia_2.png" /> Namibia', layer: layer_Namibia_2},
+            {label: '<img src="legend/Africa_1.png" /> Africa', layer: layer_Africa_1},
+            {label: "Google Satellite", layer: layer_GoogleSatellite_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var i = 0;
+        layer_Africa_1.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['NAME_0'] !== null?String('<div style="color: #fbfbfb; font-size: 9pt; font-family: \'SansSerif\', sans-serif;">' + layer.feature.properties['NAME_0']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_Africa_1'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_SubNationalBoundary_3.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Admin'] !== null?String('<div style="color: #ffffff; font-size: 8pt; font-style: italic; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Admin']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_SubNationalBoundary_3'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        resetLabels([layer_Africa_1,layer_SubNationalBoundary_3]);
+        map.on("zoomend", function(){
+            resetLabels([layer_Africa_1,layer_SubNationalBoundary_3]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_Africa_1,layer_SubNationalBoundary_3]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_Africa_1,layer_SubNationalBoundary_3]);
+        });
+        </script>        
+    </body>
+</html>
